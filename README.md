@@ -68,6 +68,7 @@ A few rules keep the project simple and safe:
 
 - No frameworks, build step or requests to other sites. PDF.js is the only dependency, and it is stored in this repository.
 - Never commit a real LinkedIn PDF or data from one.
+- When you change a CSS or JavaScript file, raise the `?v=` number on every file in `index.html`. Otherwise browsers can mix old and new files.
 - Insert user input as text, never as HTML.
 - Keep every control labelled and usable with a keyboard.
 - If you change a style, save it as a PDF with a one-page and a multi-page resume, and check that the text can be selected.
