@@ -22,6 +22,7 @@ const styleList = $('#style-list');
 /* ---------- Data ---------- */
 
 const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
+const PHOTO_URL = /^data:image\/(jpeg|svg\+xml)[;,]/;
 const toText = (value) => (typeof value === 'string' || typeof value === 'number' ? String(value) : '');
 
 function pickText(source, keys) {
@@ -37,6 +38,7 @@ function normalize(data) {
   return {
     style: Object.hasOwn(STYLES, style) ? style : 'general',
     contact: pickText(data.contact, CONTACT_KEYS),
+    photo: PHOTO_URL.test(data.photo) ? data.photo : '',
     summary: toText(data.summary),
     experience: entries(data.experience),
     education: entries(data.education),
@@ -54,7 +56,7 @@ const entryHasContent = (entry) => ENTRY_KEYS.some((key) => entry[key].trim());
 function hasContent(data) {
   return Boolean(
     CONTACT_KEYS.some((key) => data.contact[key].trim()) ||
-    data.summary.trim() || data.skills.trim() || data.languages.trim() ||
+    data.photo || data.summary.trim() || data.skills.trim() || data.languages.trim() ||
     data.experience.some(entryHasContent) || data.education.some(entryHasContent)
   );
 }
@@ -154,13 +156,36 @@ function renderList(listName) {
     ...entries.map((entry, index) => createEntry(listName, entry, index, entries.length)));
 }
 
+const isEntryPath = (path) => Object.hasOwn(LISTS, path.split('.')[0]);
+
+// A path such as "contact.name" or "experience.0.title" names one field, in the form and in the preview.
 function readField(path) {
   return path.split('.').reduce((value, key) => value[key], resume);
+}
+
+function writeField(path, value) {
+  const keys = path.split('.');
+  const last = keys.pop();
+  keys.reduce((parent, key) => parent[key], resume)[last] = value;
+}
+
+function inputPath(input) {
+  if (input.dataset.field) return input.dataset.field;
+  if (!input.dataset.key) return null;
+  const { list, index } = input.closest('.entry-form').dataset;
+  return `${list}.${index}.${input.dataset.key}`;
+}
+
+function inputFor(path) {
+  if (!isEntryPath(path)) return form.querySelector(`[data-field="${path}"]`);
+  const [list, index, key] = path.split('.');
+  return $(`#${list}-list`).children[index]?.querySelector(`[data-key="${key}"]`);
 }
 
 function renderForm() {
   for (const input of form.querySelectorAll('[data-field]')) input.value = readField(input.dataset.field);
   Object.keys(LISTS).forEach(renderList);
+  renderPhotoField();
 }
 
 function focusEntry(listName, index, selector) {
@@ -176,7 +201,7 @@ function handleEntryAction(button) {
   const action = button.dataset.action;
 
   if (action === 'remove') {
-    if (entryHasContent(entries[index]) && !confirm(`Remove ${noun} ${index + 1}? This cannot be undone.`)) return;
+    if (entryHasContent(entries[index]) && !confirm(`Remove ${noun} ${index + 1}? You can undo this until you close the page.`)) return;
     entries.splice(index, 1);
     renderList(listName);
     if (entries.length) focusEntry(listName, Math.min(index, entries.length - 1), 'input');
@@ -198,8 +223,21 @@ function handleEntryAction(button) {
 /* ---------- Preview ---------- */
 
 const lines = (text) => text.split('\n').map((line) => line.trim()).filter(Boolean);
-const commaList = (text) => text.split(/[,\n]/).map((item) => item.trim()).filter(Boolean).join(', ');
-const joinFilled = (parts, separator) => parts.map((part) => part.trim()).filter(Boolean).join(separator);
+const commaItems = (text) => text.split(/[,\n]/).map((item) => item.trim()).filter(Boolean);
+
+// Marks a node as showing one field, which makes it editable in the preview. A field that is a list
+// has one node per item.
+function bind(node, path) {
+  node.dataset.path = path;
+  return node;
+}
+
+// Puts the filled fields of an entry side by side.
+function joinFields(entry, path, keys, separator) {
+  const spans = keys.filter((key) => entry[key].trim())
+    .map((key) => bind(el('span', '', entry[key].trim()), `${path}.${key}`));
+  return spans.flatMap((span, index) => (index ? [separator, span] : [span]));
+}
 
 // Returns a safe http(s) address, or null when the text is not a web link.
 function webUrl(text) {
@@ -225,64 +263,106 @@ function contactItem(key, text) {
   return el('li', '', link);
 }
 
-function resumeHeader({ contact }) {
+function photoImage(data) {
+  if (!data.photo || !STYLES[data.style].photo) return null;
+  const image = el('img', 'r-photo');
+  image.src = data.photo;
+  image.alt = '';
+  return image;
+}
+
+function contactList({ contact }) {
   const items = ['email', 'phone', 'location', 'website', 'link']
-    .map((key) => [key, contact[key].trim()])
-    .filter(([, text]) => text)
-    .map(([key, text]) => contactItem(key, text));
+    .filter((key) => contact[key].trim())
+    .map((key) => bind(contactItem(key, contact[key].trim()), `contact.${key}`));
+  return items.length ? el('ul', 'r-contact', ...items) : null;
+}
+
+function resumeHeader({ contact }, ...extra) {
   const name = contact.name.trim();
   const title = contact.title.trim();
-  if (!name && !title && !items.length) return null;
+  if (!name && !title && !extra.some(Boolean)) return null;
+  const [photo, contacts] = extra;
   return el('header', 'r-header',
-    name && el('h1', '', name),
-    title && el('p', 'r-title', title),
-    items.length && el('ul', 'r-contact', ...items));
+    photo,
+    el('div', 'r-identity',
+      name && bind(el('h1', '', name), 'contact.name'),
+      title && bind(el('p', 'r-title', title), 'contact.title'),
+      contacts));
 }
 
 function resumeSection(heading, ...content) {
   return el('section', 'r-section', el('h2', '', heading), ...content);
 }
 
-function resumeEntry(entry) {
+function resumeEntry(entry, path) {
   const title = entry.title.trim();
-  const place = joinFilled([entry.organization, entry.location], ', ');
-  const dates = joinFilled([entry.start, entry.end], ' – ');
+  const place = joinFields(entry, path, ['organization', 'location'], ', ');
+  const dates = joinFields(entry, path, ['start', 'end'], ' – ');
   const bullets = lines(entry.details);
   return el('div', 'r-entry',
     el('div', 'r-entry-head',
-      (title || place) && el('h3', '', title || place),
-      title && place && el('p', 'r-place', place),
-      dates && el('p', 'r-dates', dates)),
-    bullets.length && el('ul', 'r-bullets', ...bullets.map((line) => el('li', '', line))));
+      title ? el('h3', '', bind(el('span', '', title), `${path}.title`)) : place.length && el('h3', '', ...place),
+      title && place.length && el('p', 'r-place', ...place),
+      dates.length && el('p', 'r-dates', ...dates)),
+    bullets.length && el('ul', 'r-bullets', ...bullets.map((line) => bind(el('li', '', line), `${path}.details`))));
+}
+
+function commaSection(heading, data, path) {
+  const items = commaItems(data[path]);
+  if (!items.length) return null;
+  return resumeSection(heading, STYLES[data.style].sidebar
+    ? el('ul', 'r-items', ...items.map((item) => bind(el('li', '', item), path)))
+    : bind(el('p', '', items.join(', ')), path));
+}
+
+function resumeParts(data) {
+  const summary = lines(data.summary);
+  const story = [
+    summary.length && resumeSection('Summary', ...summary.map((line) => bind(el('p', '', line), 'summary'))),
+    ...Object.keys(LISTS).map((listName) => {
+      const entries = data[listName]
+        .map((entry, index) => entryHasContent(entry) && resumeEntry(entry, `${listName}.${index}`))
+        .filter(Boolean);
+      return entries.length && resumeSection(LISTS[listName].heading, ...entries);
+    }),
+  ];
+  const lists = [commaSection('Skills', data, 'skills'), commaSection('Languages', data, 'languages')];
+  const photo = photoImage(data);
+  const contacts = contactList(data);
+  if (!STYLES[data.style].sidebar) return [resumeHeader(data, photo, contacts), ...story, ...lists];
+  // The main column comes first, so that software reading the PDF finds the name and the jobs first.
+  return [
+    el('div', 'r-main', resumeHeader(data), ...story),
+    el('div', 'r-side', photo, contacts && resumeSection('Contact', contacts), ...lists),
+  ];
 }
 
 function renderSheet(node, data) {
-  const parts = [];
-  if (hasContent(data)) {
-    parts.push(resumeHeader(data));
-    const summary = lines(data.summary);
-    if (summary.length) parts.push(resumeSection('Summary', ...summary.map((line) => el('p', '', line))));
-    for (const listName of Object.keys(LISTS)) {
-      const entries = data[listName].filter(entryHasContent);
-      if (entries.length) parts.push(resumeSection(LISTS[listName].heading, ...entries.map(resumeEntry)));
-    }
-    const skills = commaList(data.skills);
-    if (skills) parts.push(resumeSection('Skills', el('p', '', skills)));
-    const languages = commaList(data.languages);
-    if (languages) parts.push(resumeSection('Languages', el('p', '', languages)));
-  } else {
-    parts.push(el('p', 'r-empty no-print', 'Your resume appears here as you type. Choose “Load example” to see a finished one.'));
-  }
+  const parts = hasContent(data)
+    ? resumeParts(data)
+    : [el('p', 'r-empty no-print', 'Your resume appears here as you type. Choose “Load example” to see a finished one.')];
+  const oldPhoto = node.querySelector('.r-photo');
   node.replaceChildren(...parts.filter(Boolean));
+  // Keeping the same image avoids a flicker at every keystroke.
+  const photo = node.querySelector('.r-photo');
+  if (oldPhoto && photo?.src === oldPhoto.src) photo.replaceWith(oldPhoto);
   node.className = `sheet style-${data.style}`;
+  node.classList.toggle('is-empty', !hasContent(data));
   node.style.setProperty('--page-margin', `${STYLES[data.style].marginMm}mm`);
 }
 
 function renderPreview() {
   renderSheet(sheet, resume);
-  const margin = repeatsPadding ? '0' : `${STYLES[resume.style].marginMm}mm`;
-  $('#page-style').textContent = `@page { size: A4; margin: ${margin}; }`;
-  $('#style-name').textContent = STYLES[resume.style].name;
+  for (const node of sheet.querySelectorAll('[data-path]')) {
+    node.setAttribute('contenteditable', 'plaintext-only');
+    node.spellcheck = false;
+  }
+  const { name, marginMm, photo } = STYLES[resume.style];
+  $('#page-style').textContent = `@page { size: A4; margin: ${repeatsPadding ? '0' : `${marginMm}mm`}; }`;
+  $('#style-name').textContent = name;
+  $('#photo-note').hidden = photo;
+  $('#photo-note').textContent = `The ${name} style does not show a photo.`;
   layoutPreview();
 }
 
@@ -297,13 +377,275 @@ function layoutPreview() {
   const available = previewPane.clientWidth - parseFloat(paneStyle.paddingLeft) - parseFloat(paneStyle.paddingRight);
   sheet.style.setProperty('--zoom', Math.min(1, available / A4_WIDTH_PX));
 
-  const first = sheet.firstElementChild?.getBoundingClientRect();
-  const last = sheet.lastElementChild?.getBoundingClientRect();
+  const boxes = [...sheet.children].map((node) => node.getBoundingClientRect());
+  const top = Math.min(...boxes.map((box) => box.top));
+  const bottom = Math.max(...boxes.map((box) => box.bottom));
   const pixelsPerMm = sheet.getBoundingClientRect().width / 210;
-  const contentMm = first ? (last.bottom - first.top) / pixelsPerMm : 0;
+  const contentMm = (bottom - top) / pixelsPerMm;
   const pages = Math.max(1, Math.ceil(contentMm / (A4_HEIGHT_MM - 2 * STYLES[resume.style].marginMm)));
   $('#page-count').textContent = pages === 1 ? 'About 1 page.' : `About ${pages} pages.`;
 }
+
+/* ---------- Editing in the preview ---------- */
+
+const previewNodes = (path) => [...sheet.querySelectorAll(`[data-path="${path}"]`)];
+// Browsers type a non-breaking space at the end of a line.
+const typedText = (node) => node.textContent.replace(/[\u00a0\n]/g, ' ');
+const isLineList = (path) => path === 'summary' || path.endsWith('.details');
+const isItem = (node) => isLineList(node.dataset.path) || Boolean(node.closest('.r-items'));
+
+// Start and end of the selection, as positions in the text of the node.
+function selectionIn(node) {
+  const range = getSelection().getRangeAt(0);
+  const before = range.cloneRange();
+  before.selectNodeContents(node);
+  before.setEnd(range.startContainer, range.startOffset);
+  const start = before.toString().length;
+  return { start, end: start + range.toString().length };
+}
+
+function placeCaret(node, offset) {
+  node.focus();
+  const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+  let rest = offset;
+  while (walker.nextNode()) {
+    const { length } = walker.currentNode;
+    if (rest <= length) {
+      getSelection().collapse(walker.currentNode, rest);
+      return;
+    }
+    rest -= length;
+  }
+  getSelection().selectAllChildren(node);
+  getSelection().collapseToEnd();
+}
+
+// Saves what was typed in the preview. The preview itself is left alone, to keep the caret in place.
+function commitPreview(path) {
+  const nodes = previewNodes(path);
+  const value = nodes.length === 1
+    ? typedText(nodes[0])
+    : nodes.map(typedText).filter((text) => text.trim()).join(isLineList(path) ? '\n' : ', ');
+  writeField(path, value);
+  inputFor(path).value = value;
+  layoutPreview();
+  save();
+  record(path);
+}
+
+// Replaces the selection. In lists, every new line becomes a new item.
+function insertInPreview(node, text) {
+  const { start, end } = selectionIn(node);
+  const before = typedText(node).slice(0, start);
+  const after = typedText(node).slice(end);
+  const pieces = isItem(node) ? text.split(/\r?\n/) : [text.replace(/\s*\r?\n\s*/g, ' ')];
+  const offset = (pieces.length === 1 ? before.length : 0) + pieces.at(-1).length;
+  pieces[0] = before + pieces[0];
+  pieces[pieces.length - 1] += after;
+  node.textContent = pieces[0];
+  let last = node;
+  for (const piece of pieces.slice(1)) {
+    const next = node.cloneNode(false);
+    next.textContent = piece;
+    last.after(next);
+    last = next;
+  }
+  placeCaret(last, offset);
+  commitPreview(node.dataset.path);
+}
+
+sheet.addEventListener('input', ({ target, isComposing }) => {
+  if (!target.dataset.path) return;
+  if (!target.textContent && !isComposing) target.replaceChildren(); // Browsers leave a line break behind.
+  commitPreview(target.dataset.path);
+});
+
+sheet.addEventListener('beforeinput', (event) => {
+  if (['insertParagraph', 'insertLineBreak'].includes(event.inputType)) {
+    event.preventDefault();
+    if (isItem(event.target)) insertInPreview(event.target, '\n');
+  } else if (event.inputType === 'insertFromDrop') {
+    event.preventDefault();
+  }
+});
+
+sheet.addEventListener('paste', (event) => {
+  const node = event.target.closest('[data-path]');
+  if (!node) return;
+  event.preventDefault();
+  insertInPreview(node, event.clipboardData.getData('text/plain').trim());
+});
+
+// Backspace at the start of a list item joins it to the one before.
+sheet.addEventListener('keydown', (event) => {
+  const node = event.target;
+  if (event.key !== 'Backspace' || event.isComposing || !node.dataset.path || !isItem(node)) return;
+  const { start, end } = selectionIn(node);
+  const previous = node.previousElementSibling;
+  if (start || end || previous?.dataset.path !== node.dataset.path) return;
+  event.preventDefault();
+  const offset = previous.textContent.length;
+  previous.textContent += node.textContent;
+  node.remove();
+  placeCaret(previous, offset);
+  commitPreview(previous.dataset.path);
+});
+
+// A field that was emptied disappears once the caret leaves it.
+sheet.addEventListener('focusout', ({ target }) => {
+  if (!target.dataset.path || target.textContent.trim()) return;
+  setTimeout(() => {
+    if (target.isConnected && document.activeElement !== target) keepingFocus(renderPreview);
+  });
+});
+
+/* ---------- Undo and redo ---------- */
+
+const UNDO_STEPS = 100;
+const past = [];
+const future = [];
+let present = null; // The resume as JSON, as of the last recorded change.
+let lastEdit = { path: null, time: 0 };
+
+function showHistory() {
+  $('#undo').disabled = !past.length;
+  $('#redo').disabled = !future.length;
+}
+
+// Quick typing in one field counts as a single step.
+function record(path = null) {
+  const next = JSON.stringify(resume);
+  if (next === present) return;
+  const sameEdit = path && path === lastEdit.path && Date.now() - lastEdit.time < 800;
+  if (!sameEdit) past.push(present);
+  if (past.length > UNDO_STEPS) past.shift();
+  future.length = 0;
+  present = next;
+  lastEdit = { path, time: Date.now() };
+  showHistory();
+}
+
+function travel(from, to) {
+  if (!from.length) return;
+  to.push(present);
+  present = from.pop();
+  lastEdit = { path: null, time: 0 };
+  keepingFocus(() => {
+    resume = normalize(JSON.parse(present));
+    renderForm();
+    renderPreview();
+  });
+  save();
+  showHistory();
+}
+
+const undo = () => travel(past, future);
+const redo = () => travel(future, past);
+
+// Redraws, then puts the caret back in the same field, after the text that changed.
+function keepingFocus(redraw) {
+  const active = document.activeElement;
+  const inPreview = sheet.contains(active) && active.dataset.path;
+  const path = inPreview || (form.contains(active) && inputPath(active));
+  if (!path) {
+    redraw();
+    return;
+  }
+  const index = inPreview ? previewNodes(path).indexOf(active) : 0;
+  const read = (node) => (inPreview ? node.textContent : node.value);
+  const before = read(active);
+  const caret = inPreview ? selectionIn(active).end : active.selectionEnd;
+  redraw();
+  const node = inPreview ? previewNodes(path)[index] : inputFor(path);
+  if (!node) return;
+  const after = read(node);
+  let same = 0;
+  while (same < Math.min(before.length, after.length) && before.at(-1 - same) === after.at(-1 - same)) same++;
+  const offset = before === after ? caret : after.length - same;
+  if (inPreview) {
+    placeCaret(node, offset);
+  } else {
+    node.focus();
+    if (node.type !== 'email') node.setSelectionRange(offset, offset); // Not allowed on email fields.
+  }
+}
+
+const canTravel = () => currentScreen() === 'editor' && !linkedInDialog.open;
+
+document.addEventListener('keydown', (event) => {
+  if (!(event.ctrlKey || event.metaKey) || event.altKey || !canTravel()) return;
+  const key = event.key.toLowerCase();
+  if (key !== 'z' && key !== 'y') return;
+  event.preventDefault();
+  if (key === 'y' || event.shiftKey) redo();
+  else undo();
+});
+
+// Undo and Redo from the browser's own menus.
+document.addEventListener('beforeinput', (event) => {
+  if (!['historyUndo', 'historyRedo'].includes(event.inputType)) return;
+  event.preventDefault();
+  if (event.inputType === 'historyUndo') undo();
+  else redo();
+});
+
+$('#undo').addEventListener('click', undo);
+$('#redo').addEventListener('click', redo);
+
+/* ---------- Photo ---------- */
+
+const PHOTO_SIZE = 480;
+
+// Crops the picture to a square and shrinks it, so that it fits in the browser's storage.
+async function readPhoto(file) {
+  const picture = await createImageBitmap(file);
+  const side = Math.min(picture.width, picture.height);
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = PHOTO_SIZE;
+  const context = canvas.getContext('2d');
+  context.fillStyle = '#fff';
+  context.fillRect(0, 0, PHOTO_SIZE, PHOTO_SIZE);
+  // In tall pictures the face is usually above the middle.
+  context.drawImage(picture, (picture.width - side) / 2, (picture.height - side) / 4, side, side, 0, 0, PHOTO_SIZE, PHOTO_SIZE);
+  picture.close();
+  return canvas.toDataURL('image/jpeg', 0.88);
+}
+
+function renderPhotoField() {
+  const image = $('#photo-preview');
+  image.hidden = !resume.photo;
+  if (resume.photo) image.src = resume.photo;
+  else image.removeAttribute('src');
+  $('#photo-choose').textContent = resume.photo ? 'Change photo' : 'Add photo';
+  $('#photo-remove').hidden = !resume.photo;
+}
+
+function setPhoto(photo) {
+  resume.photo = photo;
+  renderPhotoField();
+  update();
+}
+
+$('#photo-choose').addEventListener('click', () => $('#photo-file').click());
+$('#photo-remove').addEventListener('click', () => {
+  setPhoto('');
+  $('#photo-choose').focus();
+});
+sheet.addEventListener('click', ({ target }) => {
+  if (target.matches('.r-photo')) $('#photo-file').click();
+});
+$('#photo-file').addEventListener('change', async ({ target }) => {
+  const [file] = target.files;
+  target.value = ''; // Allows choosing the same file again.
+  if (!file) return;
+  try {
+    setPhoto(await readPhoto(file));
+    showMessage('');
+  } catch (error) {
+    console.warn('Could not read the photo.', error);
+    showMessage('That picture could not be read. Use a JPEG or PNG file.', true);
+  }
+});
 
 /* ---------- Screens ---------- */
 
@@ -361,9 +703,11 @@ window.addEventListener('hashchange', () => {
 
 /* ---------- Actions ---------- */
 
-function update() {
+// The path is given while typing in a field, see record().
+function update(path) {
   renderPreview();
   save();
+  record(path);
 }
 
 function replaceResume(next) {
@@ -396,7 +740,7 @@ async function importLinkedIn(file) {
       return;
     }
     for (const listName of Object.keys(LISTS)) if (!data[listName].length) data[listName] = [{}];
-    replaceResume(normalize({ ...data, style: resume.style }));
+    replaceResume(normalize({ ...data, style: resume.style, photo: resume.photo }));
     linkedInDialog.close();
     const next = currentScreen() === 'picker' ? 'Choose a style, then check' : 'Check';
     showMessage(`Filled in from LinkedIn. ${next} every field, because some may be missing or in the wrong place. LinkedIn's PDF only includes your top skills.`);
@@ -427,15 +771,10 @@ $('#linkedin-file').addEventListener('change', ({ target }) => {
 form.addEventListener('submit', (event) => event.preventDefault());
 
 form.addEventListener('input', ({ target }) => {
-  if (target.dataset.field) {
-    const path = target.dataset.field.split('.');
-    const key = path.pop();
-    (path.length ? resume[path[0]] : resume)[key] = target.value;
-  } else if (target.dataset.key) {
-    const { list, index } = target.closest('.entry-form').dataset;
-    resume[list][index][target.dataset.key] = target.value;
-  }
-  update();
+  const path = inputPath(target);
+  if (!path) return;
+  writeField(path, target.value);
+  update(path);
 });
 
 form.addEventListener('click', ({ target }) => {
@@ -456,7 +795,7 @@ $('#load-example').addEventListener('click', () => {
 });
 
 $('#clear').addEventListener('click', () => {
-  if (!confirm('Clear the whole resume? This cannot be undone.')) return;
+  if (!confirm('Clear the whole resume? You can undo this until you close the page.')) return;
   replaceResume(emptyResume(resume.style));
   showMessage('Resume cleared.');
 });
@@ -472,12 +811,16 @@ $('#print').addEventListener('click', () => {
 
 // Browsers suggest the page title as the PDF file name.
 const appTitle = document.title;
-window.addEventListener('beforeprint', () => { document.title = fileBaseName(); });
+window.addEventListener('beforeprint', () => {
+  document.title = fileBaseName();
+  keepingFocus(renderPreview); // Refreshes links and drops fields that were just emptied.
+});
 window.addEventListener('afterprint', () => { document.title = appTitle; });
 
 /* ---------- Start ---------- */
 
 let resume = load();
+present = JSON.stringify(resume);
 renderForm();
 renderPreview();
 // A saved resume opens in the editor. Everyone else chooses a style first.

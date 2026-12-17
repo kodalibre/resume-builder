@@ -6,8 +6,9 @@ A free, open-source alternative to paid online resume builders. Pick a style, fi
 
 ## What it does
 
-- Shows a live preview next to the form
-- Offers four styles (Finance, Tech, Creative, General) that you can switch between at any time without losing data
+- Shows a live preview next to the form, where you can also click any text and edit it
+- Undoes and redoes any change
+- Offers three styles (General, Finance, Tech), with or without a photo, that you can switch between at any time without losing data
 - Fills in the form from the PDF of your LinkedIn profile
 - Prints on A4
 - Saves PDFs with real, selectable text, so applicant tracking systems can read them
@@ -62,7 +63,7 @@ To send a change, fork the repository, create a branch and open a pull request.
 | `js/example.js` | The sample resume |
 | `lib/pdfjs/` | [PDF.js](https://mozilla.github.io/pdf.js/) 6.5.438 (legacy build, Apache 2.0), loaded only for the LinkedIn import |
 
-To add a resume style, add an entry to `js/styles.js` and a matching `.style-<id>` block to `css/resume.css`. The picker shows it automatically. The interface follows the [kodalibre design](https://github.com/kodalibre/kodalibre.github.io/blob/main/DESIGN.md).
+To add a resume style, add an entry to `js/styles.js`, which says whether it has a photo and a sidebar, and a matching `.style-<id>` block to `css/resume.css`. The picker shows it automatically. The interface follows the [kodalibre design](https://github.com/kodalibre/kodalibre.github.io/blob/main/DESIGN.md).
 
 A few rules keep the project simple and safe:
 
@@ -73,7 +74,7 @@ A few rules keep the project simple and safe:
 - Keep every control labelled and usable with a keyboard.
 - If you change a style, save it as a PDF with a one-page and a multi-page resume, and check that the text can be selected.
 
-Photo upload, cover letters, AI writing help and translations are out of scope for version 1.
+Cover letters, AI writing help and translations are out of scope for version 1.
 
 ## License
 

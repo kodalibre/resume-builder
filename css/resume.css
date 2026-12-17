@@ -1,6 +1,6 @@
 /* The resume sheet: shared rules, one block per style, then print.
-   --page-margin and --zoom are set by app.js. Styles avoid background colors,
-   because browsers leave those out when printing. */
+   --page-margin and --zoom are set by app.js. Browsers leave background colors out
+   when printing, unless the style sets print-color-adjust. */
 
 .sheet {
   color-scheme: light;
@@ -22,7 +22,7 @@
 .sheet h1, .sheet h2, .sheet h3, .sheet p, .sheet ul { margin: 0; padding: 0; }
 .sheet h1, .sheet h2, .sheet h3 { font-weight: 700; letter-spacing: normal; }
 .sheet a { color: inherit; text-decoration: none; }
-.sheet h2, .r-entry-head { break-after: avoid; }
+.sheet h2, .r-entry-head:not(:last-child) { break-after: avoid; }
 .sheet p, .sheet li { orphans: 2; widows: 2; }
 
 .r-empty { color: #595959; }
@@ -34,66 +34,70 @@
 
 .r-entry-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 1.5em; }
 .r-entry-head > * { grid-column: 1; }
+.r-entry-head > .r-place { grid-column: 1 / -1; }
 .r-entry-head > .r-dates { grid-column: 2; grid-row: 1; max-width: 16em; text-align: right; }
 
 .sheet .r-bullets { margin-top: .25em; padding-left: 1.2em; }
 
-/* Finance: dense black serif, centered header, ruled headings */
+.r-photo { display: block; flex: none; object-fit: cover; }
+.sheet .r-items { list-style: none; }
+.r-entry + .r-entry { margin-top: 11pt; }
 
-.style-finance { font-family: "Times New Roman", Times, "Liberation Serif", serif; font-size: 10.5pt; line-height: 1.28; }
+/* General: navy side column with a round photo */
+
+.style-general {
+  position: relative;
+  display: grid;
+  grid-template-columns: 66mm minmax(0, 1fr);
+  align-content: start;
+  align-items: start;
+  padding-left: 0;
+  padding-right: 0;
+  font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  font-size: 10pt;
+  line-height: 1.5;
+  print-color-adjust: exact;
+}
+/* The colour of the side column. In print it is fixed, which repeats it down every page. */
+.style-general::before { content: ""; position: absolute; left: 0; top: 0; width: 66mm; height: 100%; background: #1f2c4d; }
+.style-general > * { position: relative; grid-row: 1; }
+.style-general > .r-main { grid-column: 2; padding: 2mm 13mm 0; }
+.style-general > .r-side { grid-column: 1; padding: 0 9mm; color: #e9edf7; }
+.style-general h1 { color: #1f2c4d; font-size: 27pt; line-height: 1.15; }
+.style-general .r-title { color: #4d5b80; font-size: 13pt; }
+.style-general .r-section { margin-top: 20pt; }
+.style-general h2 { margin-bottom: 8pt; padding-bottom: 3pt; border-bottom: .75pt solid #c3cbdd; color: #1f2c4d; font-size: 13pt; font-weight: 600; }
+.style-general .r-place, .style-general .r-dates { color: #56617c; }
+.style-general .r-photo { width: 38mm; height: 38mm; margin: 0 auto 8mm; border: 1.2mm solid #fff; border-radius: 50%; }
+.style-general .r-side .r-section:first-child { margin-top: 2mm; }
+.style-general .r-side h2 { border-color: #7387b8; color: #fff; font-size: 11.5pt; }
+.style-general .r-side li { margin-bottom: 4pt; font-size: 9.5pt; }
+.style-general .r-contact { display: block; }
+.style-general.is-empty { display: block; padding: var(--page-margin); }
+.style-general.is-empty::before { display: none; }
+
+/* Finance: black serif, centered header, ruled headings */
+
+.style-finance { font-family: Cambria, Charter, Caladea, "Times New Roman", serif; font-size: 10.5pt; line-height: 1.45; }
 .style-finance .r-header { text-align: center; }
-.style-finance h1 { font-size: 20pt; line-height: 1.15; }
-.style-finance .r-title { font-size: 11.5pt; }
-.style-finance .r-contact { justify-content: center; gap: 0 12pt; margin-top: 3pt; font-size: 10pt; }
-.style-finance .r-section { margin-top: 10pt; }
-.style-finance h2 { margin-bottom: 4pt; padding-bottom: 1pt; border-bottom: .75pt solid #1b1b1b; font-size: 11pt; text-transform: uppercase; }
-.style-finance .r-entry + .r-entry { margin-top: 6pt; }
-.style-finance h3 { font-size: 10.5pt; }
+.style-finance h1 { font-size: 24pt; font-weight: 400; line-height: 1.2; }
+.style-finance .r-title { font-size: 12.5pt; }
+.style-finance .r-contact { justify-content: center; gap: 1pt 14pt; margin-top: 5pt; font-size: 10pt; }
+.style-finance .r-section { margin-top: 17pt; }
+.style-finance h2 { margin-bottom: 7pt; padding-bottom: 2pt; border-bottom: .75pt solid #1b1b1b; font-size: 12.5pt; }
 .style-finance .r-place { font-style: italic; }
-.style-finance .r-bullets { margin-top: 1pt; }
 
-/* Tech: sans-serif, strong name, blue headings, monospaced dates */
+/* Tech: photo beside the name, blue headings */
 
-.style-tech { font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif; font-size: 10pt; line-height: 1.45; }
-.style-tech h1 { font-size: 25pt; font-weight: 600; line-height: 1.15; letter-spacing: -.02em; }
-.style-tech .r-title { color: #2850b8; font-size: 12.5pt; }
-.style-tech .r-contact { gap: 1pt 16pt; margin-top: 6pt; color: #444; font-size: 9.5pt; }
-.style-tech .r-section { margin-top: 13pt; padding-top: 9pt; border-top: .75pt solid #cdd4e4; }
-.style-tech h2 { margin-bottom: 5pt; color: #2850b8; font-size: 12pt; font-weight: 600; }
-.style-tech .r-entry + .r-entry { margin-top: 9pt; }
-.style-tech h3 { font-size: 10.5pt; font-weight: 600; }
-.style-tech .r-place { color: #444; }
-.style-tech .r-dates { color: #444; font-family: Consolas, Menlo, "Liberation Mono", monospace; font-size: 9pt; line-height: 1.7; }
-.style-tech .r-bullets li::marker { color: #2850b8; }
-
-/* Creative: oversized serif name, one raspberry accent, short thick rules */
-
-.style-creative { font-family: "Trebuchet MS", "Gill Sans", "Lucida Grande", sans-serif; font-size: 10pt; line-height: 1.45; }
-.style-creative .r-header { padding-left: 14pt; border-left: 6pt solid #b3264e; }
-.style-creative h1 { color: #b3264e; font-family: Georgia, "Times New Roman", serif; font-size: 34pt; line-height: 1.05; letter-spacing: -.02em; }
-.style-creative .r-title { margin-top: 3pt; font-family: Georgia, "Times New Roman", serif; font-size: 14pt; font-style: italic; }
-.style-creative .r-contact { gap: 1pt 14pt; margin-top: 7pt; color: #444; font-size: 9.5pt; }
-.style-creative .r-section { margin-top: 15pt; }
-.style-creative h2 { margin-bottom: 5pt; font-family: Georgia, "Times New Roman", serif; font-size: 15pt; line-height: 1.2; }
-.style-creative h2::before { content: ""; display: block; width: 26pt; margin-bottom: 4pt; border-top: 3pt solid #b3264e; }
-.style-creative .r-entry + .r-entry { margin-top: 9pt; }
-.style-creative h3 { font-size: 10.5pt; }
-.style-creative .r-place { color: #b3264e; }
-.style-creative .r-dates { color: #444; font-style: italic; }
-.style-creative .r-bullets li::marker { color: #b3264e; }
-
-/* General: plain sans-serif with light grey rules */
-
-.style-general { font-family: Calibri, Carlito, Arial, sans-serif; font-size: 11pt; line-height: 1.35; }
-.style-general .r-header { padding-bottom: 8pt; border-bottom: 1pt solid #8a8a8a; }
-.style-general h1 { font-size: 23pt; line-height: 1.15; }
-.style-general .r-title { color: #444; font-size: 13pt; }
-.style-general .r-contact { gap: 0 14pt; margin-top: 4pt; font-size: 10.5pt; }
-.style-general .r-section { margin-top: 12pt; }
-.style-general h2 { margin-bottom: 3pt; font-size: 13pt; }
-.style-general .r-entry + .r-entry { margin-top: 8pt; }
-.style-general h3 { font-size: 11pt; }
-.style-general .r-place, .style-general .r-dates { color: #444; }
+.style-tech { font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif; font-size: 10pt; line-height: 1.5; }
+.style-tech .r-header { display: flex; align-items: center; gap: 9mm; }
+.style-tech .r-photo { width: 32mm; height: 32mm; border-radius: 3mm; }
+.style-tech h1 { font-size: 27pt; font-weight: 600; line-height: 1.15; }
+.style-tech .r-title { color: #2850b8; font-size: 13pt; }
+.style-tech .r-contact { gap: 1pt 14pt; margin-top: 5pt; color: #56617c; font-size: 9.5pt; }
+.style-tech .r-section { margin-top: 20pt; }
+.style-tech h2 { margin-bottom: 6pt; color: #2850b8; font-size: 13pt; font-weight: 600; }
+.style-tech .r-place, .style-tech .r-dates { color: #56617c; }
 
 /* Print: only the resume */
 
@@ -111,6 +115,8 @@
     box-shadow: none;
     box-decoration-break: clone;
   }
+
+  .style-general::before { position: fixed; }
 
   .page-margins .sheet { padding: 0; }
 }

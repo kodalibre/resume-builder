@@ -2,6 +2,11 @@
 
 // Fictional sample resume used by the "Load example" button.
 const EXAMPLE_RESUME = {
+  // A drawn silhouette, not a real person.
+  photo:
+    "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E" +
+    "%3Cpath fill='%23cfd8ea' d='M0 0h100v100H0z'/%3E%3Ccircle cx='50' cy='40' r='18' fill='%237f90b5'/%3E" +
+    "%3Cpath d='M14 100c0-26 16-38 36-38s36 12 36 38z' fill='%237f90b5'/%3E%3C/svg%3E",
   contact: {
     name: 'Maya Lindqvist',
     title: 'Operations Manager',

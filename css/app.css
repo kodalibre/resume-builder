@@ -188,6 +188,11 @@ button.primary:hover:not(:disabled) { border-color: var(--accent); background: v
 .form-pane :is(input, textarea):focus-visible { outline-offset: 0; }
 .form-pane textarea { resize: vertical; field-sizing: content; min-height: 4.5rem; }
 
+.photo-field { display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem; }
+.photo-field img { width: 5rem; height: 5rem; border: 1px solid var(--line); object-fit: cover; }
+.photo-field .entry-actions { margin: 0; }
+.photo-field p { margin: .35rem 0 0; color: var(--muted); font-size: .875rem; }
+
 .entry-form {
   min-width: 0;
   margin: 0 0 1rem;
@@ -212,6 +217,15 @@ button.primary:hover:not(:disabled) { border-color: var(--accent); background: v
 
 .preview-bar p { margin: 0; }
 .preview-bar .preview-info { color: var(--muted); font-size: .875rem; }
+
+/* Editing in the preview. Outlines don't move the text, so the page looks the same as in print. */
+@media screen {
+  #sheet [data-path] { cursor: text; }
+  #sheet [data-path]:hover { outline: 1px dashed #7c87a6; outline-offset: 2px; }
+  #sheet [data-path]:focus { outline: 2px solid #6a9cec; outline-offset: 2px; }
+  #sheet [data-path]:empty::before { content: "\200b"; }
+  #sheet .r-photo { cursor: pointer; }
+}
 
 /* LinkedIn dialog */
 
