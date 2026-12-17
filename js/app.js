@@ -1,8 +1,6 @@
 'use strict';
 
 const STORAGE_KEY = 'kodalibre.resume-builder';
-const FORMAT = 'kodalibre-resume';
-const VERSION = 1;
 
 const CONTACT_KEYS = ['name', 'title', 'email', 'phone', 'location', 'website', 'link'];
 const ENTRY_KEYS = ['title', 'organization', 'location', 'start', 'end', 'details'];
@@ -10,16 +8,16 @@ const LISTS = {
   experience: { noun: 'Experience', heading: 'Work experience', title: 'Job title', organization: 'Company' },
   education: { noun: 'Education', heading: 'Education', title: 'Degree or course', organization: 'School' },
 };
-const TEMPLATE_MARGINS_MM = { classic: 18, modern: 16, compact: 12 };
-const PAPERS = {
-  a4: { css: 'A4', width: 210, height: 297 },
-  letter: { css: 'letter', width: 215.9, height: 279.4 },
-};
+// Resumes saved before styles existed named one of three templates instead.
+const OLD_TEMPLATES = { classic: 'finance', modern: 'tech', compact: 'general' };
+const A4_HEIGHT_MM = 297;
+const A4_WIDTH_PX = (210 * 96) / 25.4;
 
 const $ = (selector) => document.querySelector(selector);
 const form = $('#form');
 const sheet = $('#sheet');
 const previewPane = $('#preview');
+const styleList = $('#style-list');
 
 /* ---------- Data ---------- */
 
@@ -35,11 +33,9 @@ function pickText(source, keys) {
 function normalize(data) {
   const entries = (list) =>
     (Array.isArray(list) ? list : []).filter(isObject).map((entry) => pickText(entry, ENTRY_KEYS));
+  const style = data.style ?? OLD_TEMPLATES[data.template];
   return {
-    format: FORMAT,
-    version: VERSION,
-    template: Object.hasOwn(TEMPLATE_MARGINS_MM, data.template) ? data.template : 'classic',
-    paper: Object.hasOwn(PAPERS, data.paper) ? data.paper : 'a4',
+    style: Object.hasOwn(STYLES, style) ? style : 'general',
     contact: pickText(data.contact, CONTACT_KEYS),
     summary: toText(data.summary),
     experience: entries(data.experience),
@@ -49,25 +45,8 @@ function normalize(data) {
   };
 }
 
-function emptyResume(settings = {}) {
-  return normalize({ ...settings, experience: [{}], education: [{}] });
-}
-
-// Throws an Error with a user-facing message if the text is not a resume file.
-function parseResumeFile(text) {
-  let data;
-  try {
-    data = JSON.parse(text);
-  } catch {
-    throw new Error('That file is not valid JSON.');
-  }
-  if (!isObject(data) || data.format !== FORMAT) {
-    throw new Error('That file was not exported from Resume Builder.');
-  }
-  if (data.version !== VERSION) {
-    throw new Error('That file uses a version of the format this app cannot read.');
-  }
-  return normalize(data);
+function emptyResume(style) {
+  return normalize({ style, experience: [{}], education: [{}] });
 }
 
 const entryHasContent = (entry) => ENTRY_KEYS.some((key) => entry[key].trim());
@@ -85,7 +64,7 @@ function hasContent(data) {
 function load() {
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved) return parseResumeFile(saved);
+    if (saved) return normalize(JSON.parse(saved));
   } catch (error) {
     console.warn('Could not load the saved resume.', error);
     showMessage('Your saved resume could not be loaded, so you are starting with an empty one.', true);
@@ -101,7 +80,7 @@ function save() {
     state.classList.remove('error');
   } catch (error) {
     console.warn('Autosave failed.', error);
-    state.textContent = 'Autosave is not working. Use Export data to keep a copy.';
+    state.textContent = 'Autosave is not working. Save as PDF before you leave.';
     state.classList.add('error');
   }
 }
@@ -182,8 +161,6 @@ function readField(path) {
 function renderForm() {
   for (const input of form.querySelectorAll('[data-field]')) input.value = readField(input.dataset.field);
   Object.keys(LISTS).forEach(renderList);
-  $(`input[name="template"][value="${resume.template}"]`).checked = true;
-  $('#paper').value = resume.paper;
 }
 
 function focusEntry(listName, index, selector) {
@@ -279,24 +256,33 @@ function resumeEntry(entry) {
     bullets.length && el('ul', 'r-bullets', ...bullets.map((line) => el('li', '', line))));
 }
 
-function renderPreview() {
+function renderSheet(node, data) {
   const parts = [];
-  if (hasContent(resume)) {
-    parts.push(resumeHeader(resume));
-    const summary = lines(resume.summary);
+  if (hasContent(data)) {
+    parts.push(resumeHeader(data));
+    const summary = lines(data.summary);
     if (summary.length) parts.push(resumeSection('Summary', ...summary.map((line) => el('p', '', line))));
     for (const listName of Object.keys(LISTS)) {
-      const entries = resume[listName].filter(entryHasContent);
+      const entries = data[listName].filter(entryHasContent);
       if (entries.length) parts.push(resumeSection(LISTS[listName].heading, ...entries.map(resumeEntry)));
     }
-    const skills = commaList(resume.skills);
+    const skills = commaList(data.skills);
     if (skills) parts.push(resumeSection('Skills', el('p', '', skills)));
-    const languages = commaList(resume.languages);
+    const languages = commaList(data.languages);
     if (languages) parts.push(resumeSection('Languages', el('p', '', languages)));
   } else {
     parts.push(el('p', 'r-empty no-print', 'Your resume appears here as you type. Choose “Load example” to see a finished one.'));
   }
-  sheet.replaceChildren(...parts.filter(Boolean));
+  node.replaceChildren(...parts.filter(Boolean));
+  node.className = `sheet style-${data.style}`;
+  node.style.setProperty('--page-margin', `${STYLES[data.style].marginMm}mm`);
+}
+
+function renderPreview() {
+  renderSheet(sheet, resume);
+  const margin = repeatsPadding ? '0' : `${STYLES[resume.style].marginMm}mm`;
+  $('#page-style').textContent = `@page { size: A4; margin: ${margin}; }`;
+  $('#style-name').textContent = STYLES[resume.style].name;
   layoutPreview();
 }
 
@@ -306,26 +292,72 @@ const repeatsPadding = CSS.supports('box-decoration-break', 'clone');
 document.documentElement.classList.toggle('page-margins', !repeatsPadding);
 
 function layoutPreview() {
-  const paper = PAPERS[resume.paper];
-  const margin = TEMPLATE_MARGINS_MM[resume.template];
-  sheet.className = `sheet template-${resume.template}`;
-  sheet.style.setProperty('--page-width', `${paper.width}mm`);
-  sheet.style.setProperty('--page-height', `${paper.height}mm`);
-  sheet.style.setProperty('--page-margin', `${margin}mm`);
-  $('#page-style').textContent = `@page { size: ${paper.css}; margin: ${repeatsPadding ? '0' : `${margin}mm`}; }`;
-
+  if (!previewPane.clientWidth) return; // Not on screen: laid out when it appears.
   const paneStyle = getComputedStyle(previewPane);
   const available = previewPane.clientWidth - parseFloat(paneStyle.paddingLeft) - parseFloat(paneStyle.paddingRight);
-  const naturalWidth = (paper.width * 96) / 25.4;
-  sheet.style.setProperty('--zoom', Math.min(1, available / naturalWidth));
+  sheet.style.setProperty('--zoom', Math.min(1, available / A4_WIDTH_PX));
 
   const first = sheet.firstElementChild?.getBoundingClientRect();
   const last = sheet.lastElementChild?.getBoundingClientRect();
-  const pixelsPerMm = sheet.getBoundingClientRect().width / paper.width;
+  const pixelsPerMm = sheet.getBoundingClientRect().width / 210;
   const contentMm = first ? (last.bottom - first.top) / pixelsPerMm : 0;
-  const pages = Math.max(1, Math.ceil(contentMm / (paper.height - 2 * margin)));
+  const pages = Math.max(1, Math.ceil(contentMm / (A4_HEIGHT_MM - 2 * STYLES[resume.style].marginMm)));
   $('#page-count').textContent = pages === 1 ? 'About 1 page.' : `About ${pages} pages.`;
 }
+
+/* ---------- Screens ---------- */
+
+// "#styles" is the style picker and "#editor" the editor, so the Back button moves between them.
+function showScreen(screen) {
+  for (const node of document.querySelectorAll('[data-screen]')) node.hidden = node.dataset.screen !== screen;
+  if (screen === 'picker') renderPicker();
+}
+
+function currentScreen() {
+  return $('#picker').hidden ? 'editor' : 'picker';
+}
+
+function styleCard(id) {
+  const { name, description } = STYLES[id];
+  const page = document.createElement('article');
+  renderSheet(page, normalize({ ...EXAMPLE_RESUME, style: id }));
+  const thumb = el('div', 'thumb', page);
+  thumb.inert = true; // A picture of the style: its links and headings are not part of the page.
+  const button = el('button', '', name);
+  button.type = 'button';
+  button.dataset.style = id;
+  return el('li', 'card', thumb, el('h3', 'card-title', button), el('p', 'card-text', description));
+}
+
+function renderPicker() {
+  const started = hasContent(resume);
+  $('#back-to-editor').hidden = !started;
+  for (const button of styleList.querySelectorAll('[data-style]')) {
+    if (started && button.dataset.style === resume.style) button.setAttribute('aria-current', 'true');
+    else button.removeAttribute('aria-current');
+  }
+}
+
+styleList.append(...Object.keys(STYLES).map(styleCard));
+new ResizeObserver(() => {
+  const width = styleList.querySelector('.thumb').clientWidth;
+  if (width) styleList.style.setProperty('--thumb-scale', width / A4_WIDTH_PX);
+}).observe(styleList);
+
+styleList.addEventListener('click', ({ target }) => {
+  if (!target.dataset.style) return;
+  resume.style = target.dataset.style;
+  update();
+  location.hash = '#editor';
+});
+
+window.addEventListener('hashchange', () => {
+  const screen = { '#styles': 'picker', '#editor': 'editor' }[location.hash];
+  if (!screen) return; // "#preview" is the skip link.
+  if (screen === 'picker') showMessage('');
+  showScreen(screen);
+  $(`main[data-screen="${screen}"] h2`).focus();
+});
 
 /* ---------- Actions ---------- */
 
@@ -344,27 +376,53 @@ function confirmReplace() {
   return !hasContent(resume) || confirm('This replaces everything you have entered so far. Continue?');
 }
 
-function exportData() {
-  const blob = new Blob([JSON.stringify(resume, null, 2)], { type: 'application/json' });
-  const link = document.createElement('a');
-  link.href = URL.createObjectURL(blob);
-  link.download = `${fileBaseName()}.json`;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-  showMessage('Your resume data was exported as a JSON file.');
+/* ---------- LinkedIn ---------- */
+
+const linkedInDialog = $('#linkedin-dialog');
+
+function showLinkedInStatus(text, isError = false) {
+  const status = $('#linkedin-status');
+  status.textContent = text;
+  status.classList.toggle('error', isError);
 }
 
-async function importData(file) {
+async function importLinkedIn(file) {
+  showLinkedInStatus('Reading the file…');
   try {
-    const next = parseResumeFile(await file.text());
-    if (!confirmReplace()) return;
-    replaceResume(next);
-    showMessage('Resume data imported.');
+    const data = await readLinkedInPdf(file);
+    if (!linkedInDialog.open) return; // Cancelled in the meantime.
+    if (!confirmReplace()) {
+      showLinkedInStatus('Nothing was changed.');
+      return;
+    }
+    for (const listName of Object.keys(LISTS)) if (!data[listName].length) data[listName] = [{}];
+    replaceResume(normalize({ ...data, style: resume.style }));
+    linkedInDialog.close();
+    const next = currentScreen() === 'picker' ? 'Choose a style, then check' : 'Check';
+    showMessage(`Filled in from LinkedIn. ${next} every field, because some may be missing or in the wrong place. LinkedIn's PDF only includes your top skills.`);
+    renderPicker();
   } catch (error) {
-    console.warn('Import failed.', error);
-    showMessage(`Import failed. ${error.message} Your current resume was not changed.`, true);
+    if (!(error instanceof LinkedInError)) console.error('LinkedIn import failed.', error);
+    const reason = error instanceof LinkedInError ? error.message : 'Something in this file could not be understood.';
+    showLinkedInStatus(`${reason} Your resume was not changed.`, true);
   }
 }
+
+for (const button of document.querySelectorAll('[data-linkedin]')) {
+  button.addEventListener('click', () => {
+    showLinkedInStatus('');
+    linkedInDialog.showModal();
+  });
+}
+
+$('#linkedin-close').addEventListener('click', () => linkedInDialog.close());
+$('#linkedin-file').addEventListener('change', ({ target }) => {
+  const [file] = target.files;
+  if (file) importLinkedIn(file);
+  target.value = ''; // Allows choosing the same file again.
+});
+
+/* ---------- Form events ---------- */
 
 form.addEventListener('submit', (event) => event.preventDefault());
 
@@ -391,38 +449,16 @@ form.addEventListener('click', ({ target }) => {
   }
 });
 
-for (const radio of document.querySelectorAll('input[name="template"]')) {
-  radio.addEventListener('change', () => {
-    resume.template = radio.value;
-    layoutPreview();
-    save();
-  });
-}
-
-$('#paper').addEventListener('change', ({ target }) => {
-  resume.paper = target.value;
-  layoutPreview();
-  save();
-});
-
 $('#load-example').addEventListener('click', () => {
   if (!confirmReplace()) return;
-  replaceResume(normalize({ ...EXAMPLE_RESUME, template: resume.template, paper: resume.paper }));
+  replaceResume(normalize({ ...EXAMPLE_RESUME, style: resume.style }));
   showMessage('Example loaded.');
 });
 
 $('#clear').addEventListener('click', () => {
   if (!confirm('Clear the whole resume? This cannot be undone.')) return;
-  replaceResume(emptyResume({ template: resume.template, paper: resume.paper }));
+  replaceResume(emptyResume(resume.style));
   showMessage('Resume cleared.');
-});
-
-$('#export-data').addEventListener('click', exportData);
-$('#import-data').addEventListener('click', () => $('#import-file').click());
-$('#import-file').addEventListener('change', ({ target }) => {
-  const [file] = target.files;
-  if (file) importData(file);
-  target.value = ''; // Allows choosing the same file again.
 });
 
 $('#print').addEventListener('click', () => {
@@ -444,4 +480,8 @@ window.addEventListener('afterprint', () => { document.title = appTitle; });
 let resume = load();
 renderForm();
 renderPreview();
+// A saved resume opens in the editor. Everyone else chooses a style first.
+const firstScreen = hasContent(resume) ? 'editor' : 'picker';
+history.replaceState(null, '', firstScreen === 'editor' ? '#editor' : '#styles');
+showScreen(firstScreen);
 new ResizeObserver(layoutPreview).observe(previewPane);

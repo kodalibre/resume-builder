@@ -1,24 +1,26 @@
-/* The resume sheet: shared rules, the three templates, then print.
-   --page-* and --zoom are set by app.js. Templates avoid background colors,
+/* The resume sheet: shared rules, one block per style, then print.
+   --page-margin and --zoom are set by app.js. Styles avoid background colors,
    because browsers leave those out when printing. */
 
 .sheet {
   color-scheme: light;
   zoom: var(--zoom, 1);
-  width: var(--page-width);
-  min-height: var(--page-height);
+  width: 210mm;
+  min-height: 297mm;
   margin: 0 auto;
   padding: var(--page-margin);
   background: #fff;
   color: #1b1b1b;
   box-shadow: 0 1px 6px rgb(0 0 0 / .25);
   line-height: 1.4;
+  text-align: left;
   overflow-wrap: anywhere;
   /* Ligatures can turn "fi" into one odd character when a PDF is parsed. */
   font-variant-ligatures: none;
 }
 
 .sheet h1, .sheet h2, .sheet h3, .sheet p, .sheet ul { margin: 0; padding: 0; }
+.sheet h1, .sheet h2, .sheet h3 { font-weight: 700; letter-spacing: normal; }
 .sheet a { color: inherit; text-decoration: none; }
 .sheet h2, .r-entry-head { break-after: avoid; }
 .sheet p, .sheet li { orphans: 2; widows: 2; }
@@ -36,46 +38,62 @@
 
 .sheet .r-bullets { margin-top: .25em; padding-left: 1.2em; }
 
-/* Classic: centered serif with ruled headings */
+/* Finance: dense black serif, centered header, ruled headings */
 
-.template-classic { font-family: Georgia, "Times New Roman", serif; font-size: 10.5pt; }
-.template-classic .r-header { text-align: center; }
-.template-classic h1 { font-size: 23pt; font-weight: 400; line-height: 1.2; }
-.template-classic .r-title { margin-top: 2pt; font-size: 12pt; font-style: italic; }
-.template-classic .r-contact { justify-content: center; gap: 1pt 14pt; margin-top: 6pt; font-size: 9.5pt; }
-.template-classic .r-section { margin-top: 15pt; }
-.template-classic h2 { margin-bottom: 6pt; padding-bottom: 2pt; border-bottom: .75pt solid #1b1b1b; font-size: 12.5pt; font-weight: 700; }
-.template-classic .r-entry + .r-entry { margin-top: 9pt; }
-.template-classic h3 { font-size: 10.5pt; }
-.template-classic .r-place { font-style: italic; }
+.style-finance { font-family: "Times New Roman", Times, "Liberation Serif", serif; font-size: 10.5pt; line-height: 1.28; }
+.style-finance .r-header { text-align: center; }
+.style-finance h1 { font-size: 20pt; line-height: 1.15; }
+.style-finance .r-title { font-size: 11.5pt; }
+.style-finance .r-contact { justify-content: center; gap: 0 12pt; margin-top: 3pt; font-size: 10pt; }
+.style-finance .r-section { margin-top: 10pt; }
+.style-finance h2 { margin-bottom: 4pt; padding-bottom: 1pt; border-bottom: .75pt solid #1b1b1b; font-size: 11pt; text-transform: uppercase; }
+.style-finance .r-entry + .r-entry { margin-top: 6pt; }
+.style-finance h3 { font-size: 10.5pt; }
+.style-finance .r-place { font-style: italic; }
+.style-finance .r-bullets { margin-top: 1pt; }
 
-/* Modern: large sans-serif name with a blue accent */
+/* Tech: sans-serif, strong name, blue headings, monospaced dates */
 
-.template-modern { font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif; font-size: 10pt; line-height: 1.45; }
-.template-modern .r-header { padding-bottom: 10pt; border-bottom: 2.5pt solid #1d4f82; }
-.template-modern h1 { font-size: 27pt; font-weight: 700; line-height: 1.15; letter-spacing: -.01em; }
-.template-modern .r-title { color: #1d4f82; font-size: 13pt; }
-.template-modern .r-contact { gap: 1pt 16pt; margin-top: 7pt; color: #444; font-size: 9.5pt; }
-.template-modern .r-section { margin-top: 14pt; }
-.template-modern h2 { margin-bottom: 5pt; color: #1d4f82; font-size: 13pt; font-weight: 600; }
-.template-modern .r-entry + .r-entry { margin-top: 10pt; }
-.template-modern h3 { font-size: 10.5pt; font-weight: 600; }
-.template-modern .r-place, .template-modern .r-dates { color: #444; }
-.template-modern .r-bullets li::marker { color: #1d4f82; }
+.style-tech { font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif; font-size: 10pt; line-height: 1.45; }
+.style-tech h1 { font-size: 25pt; font-weight: 600; line-height: 1.15; letter-spacing: -.02em; }
+.style-tech .r-title { color: #2850b8; font-size: 12.5pt; }
+.style-tech .r-contact { gap: 1pt 16pt; margin-top: 6pt; color: #444; font-size: 9.5pt; }
+.style-tech .r-section { margin-top: 13pt; padding-top: 9pt; border-top: .75pt solid #cdd4e4; }
+.style-tech h2 { margin-bottom: 5pt; color: #2850b8; font-size: 12pt; font-weight: 600; }
+.style-tech .r-entry + .r-entry { margin-top: 9pt; }
+.style-tech h3 { font-size: 10.5pt; font-weight: 600; }
+.style-tech .r-place { color: #444; }
+.style-tech .r-dates { color: #444; font-family: Consolas, Menlo, "Liberation Mono", monospace; font-size: 9pt; line-height: 1.7; }
+.style-tech .r-bullets li::marker { color: #2850b8; }
 
-/* Compact: small type, title and company on one line */
+/* Creative: oversized serif name, one raspberry accent, short thick rules */
 
-.template-compact { font-family: Calibri, Carlito, Arial, sans-serif; font-size: 9.5pt; line-height: 1.3; }
-.template-compact h1 { font-size: 18pt; line-height: 1.15; }
-.template-compact .r-title { font-size: 11pt; }
-.template-compact .r-contact { gap: 0 12pt; margin-top: 2pt; }
-.template-compact .r-section { margin-top: 8pt; padding-top: 4pt; border-top: .5pt solid #777; }
-.template-compact h2 { margin-bottom: 2pt; font-size: 10.5pt; }
-.template-compact .r-entry + .r-entry { margin-top: 5pt; }
-.template-compact .r-entry-head { display: flex; flex-wrap: wrap; column-gap: .75em; }
-.template-compact .r-entry-head > .r-dates { margin-left: auto; }
-.template-compact h3 { font-size: 9.5pt; }
-.template-compact .r-bullets { margin-top: 1pt; }
+.style-creative { font-family: "Trebuchet MS", "Gill Sans", "Lucida Grande", sans-serif; font-size: 10pt; line-height: 1.45; }
+.style-creative .r-header { padding-left: 14pt; border-left: 6pt solid #b3264e; }
+.style-creative h1 { color: #b3264e; font-family: Georgia, "Times New Roman", serif; font-size: 34pt; line-height: 1.05; letter-spacing: -.02em; }
+.style-creative .r-title { margin-top: 3pt; font-family: Georgia, "Times New Roman", serif; font-size: 14pt; font-style: italic; }
+.style-creative .r-contact { gap: 1pt 14pt; margin-top: 7pt; color: #444; font-size: 9.5pt; }
+.style-creative .r-section { margin-top: 15pt; }
+.style-creative h2 { margin-bottom: 5pt; font-family: Georgia, "Times New Roman", serif; font-size: 15pt; line-height: 1.2; }
+.style-creative h2::before { content: ""; display: block; width: 26pt; margin-bottom: 4pt; border-top: 3pt solid #b3264e; }
+.style-creative .r-entry + .r-entry { margin-top: 9pt; }
+.style-creative h3 { font-size: 10.5pt; }
+.style-creative .r-place { color: #b3264e; }
+.style-creative .r-dates { color: #444; font-style: italic; }
+.style-creative .r-bullets li::marker { color: #b3264e; }
+
+/* General: plain sans-serif with light grey rules */
+
+.style-general { font-family: Calibri, Carlito, Arial, sans-serif; font-size: 11pt; line-height: 1.35; }
+.style-general .r-header { padding-bottom: 8pt; border-bottom: 1pt solid #8a8a8a; }
+.style-general h1 { font-size: 23pt; line-height: 1.15; }
+.style-general .r-title { color: #444; font-size: 13pt; }
+.style-general .r-contact { gap: 0 14pt; margin-top: 4pt; font-size: 10.5pt; }
+.style-general .r-section { margin-top: 12pt; }
+.style-general h2 { margin-bottom: 3pt; font-size: 13pt; }
+.style-general .r-entry + .r-entry { margin-top: 8pt; }
+.style-general h3 { font-size: 11pt; }
+.style-general .r-place, .style-general .r-dates { color: #444; }
 
 /* Print: only the resume */
 
