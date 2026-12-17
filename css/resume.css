@@ -1,0 +1,98 @@
+/* The resume sheet: shared rules, the three templates, then print.
+   --page-* and --zoom are set by app.js. Templates avoid background colors,
+   because browsers leave those out when printing. */
+
+.sheet {
+  color-scheme: light;
+  zoom: var(--zoom, 1);
+  width: var(--page-width);
+  min-height: var(--page-height);
+  margin: 0 auto;
+  padding: var(--page-margin);
+  background: #fff;
+  color: #1b1b1b;
+  box-shadow: 0 1px 6px rgb(0 0 0 / .25);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  /* Ligatures can turn "fi" into one odd character when a PDF is parsed. */
+  font-variant-ligatures: none;
+}
+
+.sheet h1, .sheet h2, .sheet h3, .sheet p, .sheet ul { margin: 0; padding: 0; }
+.sheet a { color: inherit; text-decoration: none; }
+.sheet h2, .r-entry-head { break-after: avoid; }
+.sheet p, .sheet li { orphans: 2; widows: 2; }
+
+.r-empty { color: #595959; }
+.r-header, .r-entry-head, .r-bullets li { break-inside: avoid; }
+/* Keep an entry on one page, unless it is so long that this would leave a large gap. */
+.r-entry:not(:has(li:nth-child(8))) { break-inside: avoid; }
+
+.r-contact { display: flex; flex-wrap: wrap; list-style: none; }
+
+.r-entry-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 1.5em; }
+.r-entry-head > * { grid-column: 1; }
+.r-entry-head > .r-dates { grid-column: 2; grid-row: 1; max-width: 16em; text-align: right; }
+
+.sheet .r-bullets { margin-top: .25em; padding-left: 1.2em; }
+
+/* Classic: centered serif with ruled headings */
+
+.template-classic { font-family: Georgia, "Times New Roman", serif; font-size: 10.5pt; }
+.template-classic .r-header { text-align: center; }
+.template-classic h1 { font-size: 23pt; font-weight: 400; line-height: 1.2; }
+.template-classic .r-title { margin-top: 2pt; font-size: 12pt; font-style: italic; }
+.template-classic .r-contact { justify-content: center; gap: 1pt 14pt; margin-top: 6pt; font-size: 9.5pt; }
+.template-classic .r-section { margin-top: 15pt; }
+.template-classic h2 { margin-bottom: 6pt; padding-bottom: 2pt; border-bottom: .75pt solid #1b1b1b; font-size: 12.5pt; font-weight: 700; }
+.template-classic .r-entry + .r-entry { margin-top: 9pt; }
+.template-classic h3 { font-size: 10.5pt; }
+.template-classic .r-place { font-style: italic; }
+
+/* Modern: large sans-serif name with a blue accent */
+
+.template-modern { font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif; font-size: 10pt; line-height: 1.45; }
+.template-modern .r-header { padding-bottom: 10pt; border-bottom: 2.5pt solid #1d4f82; }
+.template-modern h1 { font-size: 27pt; font-weight: 700; line-height: 1.15; letter-spacing: -.01em; }
+.template-modern .r-title { color: #1d4f82; font-size: 13pt; }
+.template-modern .r-contact { gap: 1pt 16pt; margin-top: 7pt; color: #444; font-size: 9.5pt; }
+.template-modern .r-section { margin-top: 14pt; }
+.template-modern h2 { margin-bottom: 5pt; color: #1d4f82; font-size: 13pt; font-weight: 600; }
+.template-modern .r-entry + .r-entry { margin-top: 10pt; }
+.template-modern h3 { font-size: 10.5pt; font-weight: 600; }
+.template-modern .r-place, .template-modern .r-dates { color: #444; }
+.template-modern .r-bullets li::marker { color: #1d4f82; }
+
+/* Compact: small type, title and company on one line */
+
+.template-compact { font-family: Calibri, Carlito, Arial, sans-serif; font-size: 9.5pt; line-height: 1.3; }
+.template-compact h1 { font-size: 18pt; line-height: 1.15; }
+.template-compact .r-title { font-size: 11pt; }
+.template-compact .r-contact { gap: 0 12pt; margin-top: 2pt; }
+.template-compact .r-section { margin-top: 8pt; padding-top: 4pt; border-top: .5pt solid #777; }
+.template-compact h2 { margin-bottom: 2pt; font-size: 10.5pt; }
+.template-compact .r-entry + .r-entry { margin-top: 5pt; }
+.template-compact .r-entry-head { display: flex; flex-wrap: wrap; column-gap: .75em; }
+.template-compact .r-entry-head > .r-dates { margin-left: auto; }
+.template-compact h3 { font-size: 9.5pt; }
+.template-compact .r-bullets { margin-top: 1pt; }
+
+/* Print: only the resume */
+
+@media print {
+  :root { color-scheme: light; }
+  html, body { background: #fff; }
+  .no-print { display: none !important; }
+  .preview-pane { padding: 0; outline: none; }
+
+  .sheet {
+    zoom: 1;
+    width: auto;
+    min-height: 0;
+    margin: 0;
+    box-shadow: none;
+    box-decoration-break: clone;
+  }
+
+  .page-margins .sheet { padding: 0; }
+}

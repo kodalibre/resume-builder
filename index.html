@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="A free, open-source resume builder that runs entirely in your browser. No account, no server, no paywall.">
+  <title>Resume Builder</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='5' y='2' width='22' height='28' rx='3' fill='%231f6b4a'/%3E%3Cpath d='M10 10h12M10 16h12M10 22h7' stroke='white' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/app.css">
+  <link rel="stylesheet" href="css/resume.css">
+  <style id="page-style"></style>
+  <script src="js/example.js" defer></script>
+  <script src="js/app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link no-print" href="#preview">Skip to preview</a>
+
+  <header class="app-header no-print">
+    <div class="brand">
+      <h1>Resume Builder</h1>
+      <p>Free and open source. Your data stays in this browser.</p>
+    </div>
+    <div class="actions">
+      <button type="button" id="load-example">Load example</button>
+      <button type="button" id="import-data">Import data</button>
+      <button type="button" id="export-data">Export data</button>
+      <button type="button" id="clear" class="danger">Clear</button>
+      <button type="button" id="print" class="primary">Save as PDF</button>
+      <input type="file" id="import-file" accept=".json,application/json" aria-label="Resume data file" hidden>
+    </div>
+  </header>
+
+  <noscript><p class="no-print">This app needs JavaScript to run.</p></noscript>
+  <p id="message" class="message no-print" role="status"></p>
+
+  <main class="layout">
+    <form id="form" class="form-pane no-print" aria-label="Resume content">
+      <section aria-labelledby="h-contact">
+        <h2 id="h-contact">Contact details</h2>
+        <div class="fields">
+          <label>Full name <input type="text" data-field="contact.name" autocomplete="name"></label>
+          <label>Job title <input type="text" data-field="contact.title" autocomplete="organization-title"></label>
+          <label>Email <input type="email" data-field="contact.email" autocomplete="email"></label>
+          <label>Phone <input type="tel" data-field="contact.phone" autocomplete="tel"></label>
+          <label>Location <input type="text" data-field="contact.location"></label>
+          <label>Website <input type="text" inputmode="url" data-field="contact.website" autocomplete="url"></label>
+          <label class="wide">LinkedIn or other link <input type="text" inputmode="url" data-field="contact.link"></label>
+        </div>
+      </section>
+
+      <section aria-labelledby="h-summary">
+        <h2 id="h-summary">Summary</h2>
+        <label>Two or three sentences about you <textarea rows="4" data-field="summary"></textarea></label>
+      </section>
+
+      <section aria-labelledby="h-experience">
+        <h2 id="h-experience">Work experience</h2>
+        <div id="experience-list"></div>
+        <button type="button" data-add="experience">Add experience</button>
+      </section>
+
+      <section aria-labelledby="h-education">
+        <h2 id="h-education">Education</h2>
+        <div id="education-list"></div>
+        <button type="button" data-add="education">Add education</button>
+      </section>
+
+      <section aria-labelledby="h-skills">
+        <h2 id="h-skills">Skills</h2>
+        <label>Skills, separated by commas <textarea rows="3" data-field="skills"></textarea></label>
+      </section>
+
+      <section aria-labelledby="h-languages">
+        <h2 id="h-languages">Languages</h2>
+        <label>Languages, separated by commas, for example: English (native), Spanish (fluent)
+          <textarea rows="2" data-field="languages"></textarea></label>
+      </section>
+
+      <footer>
+        <p><a href="https://github.com/kodalibre/resume-builder">Source code on GitHub</a>, MIT license.</p>
+      </footer>
+    </form>
+
+    <section class="preview-pane" id="preview" aria-label="Resume preview" tabindex="0">
+      <div class="preview-bar no-print">
+        <fieldset class="segmented">
+          <legend>Template</legend>
+          <label><input type="radio" name="template" value="classic"><span>Classic</span></label>
+          <label><input type="radio" name="template" value="modern"><span>Modern</span></label>
+          <label><input type="radio" name="template" value="compact"><span>Compact</span></label>
+        </fieldset>
+        <label class="paper-choice">Paper size
+          <select id="paper">
+            <option value="a4">A4</option>
+            <option value="letter">US Letter</option>
+          </select>
+        </label>
+        <p class="preview-info"><span id="page-count"></span> <span id="save-state"></span></p>
+      </div>
+      <article class="sheet" id="sheet"></article>
+    </section>
+  </main>
+</body>
+</html>
